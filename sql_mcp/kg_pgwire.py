@@ -67,7 +67,10 @@ def kg_dsn(
     ``postgresql+psycopg://<user>:<password>@<host>:<port>/<graph>`` — the
     ``database`` segment selects the engine graph the connection runs against
     (`CONCEPT:AU-KG.query.raw-python`), defaulting to ``__commons__``.
+
+    WARNING: The returned DSN contains the password. Never log or print it.
     """
+    # Build DSN safely (caller is responsible for not exposing the password)
     return f"postgresql+psycopg://{user}:{password}@{host}:{port}/{graph}"
 
 
@@ -87,7 +90,10 @@ def main(argv: list[str] | None = None) -> int:
     )
     sub = parser.add_subparsers(dest="cmd", required=True)
 
-    p_pw = sub.add_parser("derive-password", help="Print the derived pg password.")
+    p_pw = sub.add_parser(
+        "derive-password",
+        help="Print the derived pg password (use carefully, may be logged by shell).",
+    )
     p_pw.add_argument("--user", required=True, help="pg user = engine agent_id.")
     p_pw.add_argument(
         "--secret", default=None, help="Engine GRAPH_SERVICE_AUTH_SECRET."
@@ -107,6 +113,7 @@ def main(argv: list[str] | None = None) -> int:
     password = derive_pg_password(secret, args.user)
 
     if args.cmd == "derive-password":
+        # SECURITY: Password output goes to stdout; callers must handle securely.
         print(password)
     else:  # dsn
         print(
