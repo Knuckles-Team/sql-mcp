@@ -67,12 +67,12 @@ def test_build_url_applies_scheme_and_default_port(dialect, scheme, port):
         dialect,
         host="db.example.com",
         username="svc",
-        password="pw",
+        password="test_pw",
         database="app",
     )
     assert url.drivername == scheme
     assert url.port == port
-    assert url.password == "pw"
+    assert url.password == "test_pw"
 
 
 def test_build_url_explicit_port_wins():
@@ -85,8 +85,8 @@ def test_build_url_sqlite_paths():
 
 
 def test_build_url_quotes_special_characters():
-    url = build_url("postgres", host="h", username="svc", password="p@:s/s")
-    assert url.password == "p@:s/s"
+    url = build_url("postgres", host="h", username="svc", password="test_p@:s/s")
+    assert url.password == "test_p@:s/s"
     rendered = url.render_as_string(hide_password=False)
     assert "p@:s/s" not in rendered  # quoted, not raw-interpolated
 

@@ -9,7 +9,7 @@
       "env": {
         "SQLTOOL": "True",
         "SQL_ALLOW_WRITES": "False",
-        "SQL_CONNECTIONS": "{\"warehouse\": \"postgresql+psycopg://svc:password@db:5432/dw\"}",
+        "SQL_CONNECTIONS": "{\"warehouse\": \"postgresql+psycopg://svc:<<DB_PASSWORD>>@db:5432/dw\"}",
         "SQL_DATABASE": "app",
         "SQL_DIALECT": "postgres",
         "SQL_HOST": "db.example.com",
@@ -17,7 +17,7 @@
         "SQL_OPTIONS": "{\"sslmode\": \"require\"}",
         "SQL_PORT": "5432",
         "SQL_TIMEOUT_SECONDS": "30",
-        "SQL_URL": "postgresql+psycopg://svc:password@db.example.com:5432/app",
+        "SQL_URL": "postgresql+psycopg://svc:<<DB_PASSWORD>>@db.example.com:5432/app",
         "SQL_USERNAME": "svc"
       }
     }
