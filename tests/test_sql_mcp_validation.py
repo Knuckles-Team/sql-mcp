@@ -5,7 +5,6 @@ import threading
 
 import pytest
 from fastmcp import Client
-from scion_sdk.mcp.call_context import ToolContextMiddleware
 from fastmcp.exceptions import ToolError
 from mcp.shared.exceptions import MCPError
 from scion_sdk.connector import build_server
@@ -56,16 +55,7 @@ def tool_payload(result):
     return data
 
 
-def _new_session(mcp) -> None:
-    """Each call opens a fresh client whose request ids restart; the served
-    replay ledger is per session, so a new session starts with an empty one."""
-    for middleware in mcp.middleware:
-        if isinstance(middleware, ToolContextMiddleware):
-            middleware._ledger.clear()
-
-
 async def call(mcp, tool, **arguments):
-    _new_session(mcp)
     async with Client(mcp) as client:
         return await client.call_tool(tool, arguments)
 
