@@ -50,5 +50,5 @@ async def test_operational_routes_expose_status_only(monkeypatch):
     assert health.status_code == 200
     assert json.loads(health.body) == {"status": "ok"}
     assert ready.status_code == 200
-    assert json.loads(ready.body) == {"status": "ready"}
+    assert json.loads(ready.body) == {"lifecycle_state": "Ready"}
     auth.reset_api()
