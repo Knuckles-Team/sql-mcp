@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.3.11] - 2026-12-03
+
+### Added
+- The schema ingest samples each table (`SQL_PROFILE_SAMPLE_ROWS` rows) and puts the SDK column profile (type class, foreign-key flag, distinct ratio, sample count) on each column entity as `column_profile`.
+
 ## [2.3.10] - 2026-12-03
 
 ### Changed

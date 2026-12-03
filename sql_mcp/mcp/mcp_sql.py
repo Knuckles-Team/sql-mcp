@@ -42,6 +42,44 @@ def _describe_dialects() -> list[dict[str, Any]]:
     ]
 
 
+async def _column_samples(
+    api: Any, catalog: dict[str, Any], schema: str | None, connection: str | None
+) -> dict[str, dict[str, list[Any]]]:
+    """Sample each catalogued table (``SQL_PROFILE_SAMPLE_ROWS`` rows) by column.
+
+    A table whose sample query fails is left out and its columns carry no profile.
+    """
+    from scion_sdk.ingest.sql_profile import sample_rows
+
+    limit = sample_rows()
+    samples: dict[str, dict[str, list[Any]]] = {}
+    for item in catalog.get("objects") or []:
+        if not isinstance(item, dict) or item.get("type") != "table":
+            continue
+        table = item.get("name")
+        if not isinstance(table, str) or not table:
+            continue
+        try:
+            result = await _invoke(
+                partial(
+                    api.sample_rows,
+                    table,
+                    schema=schema,
+                    limit=limit,
+                    connection=connection,
+                )
+            )
+        except Exception:
+            continue
+        rows = result.get("rows") or []
+        samples[table] = {
+            column["name"]: [row.get(column["name"]) for row in rows]
+            for column in item.get("columns") or []
+            if isinstance(column, dict) and isinstance(column.get("name"), str)
+        }
+    return samples
+
+
 def register_sql_tools(mcp: FastMCP) -> None:
     """Register the dialect catalogue and the schema ingest tool."""
 
@@ -97,10 +135,12 @@ def register_sql_tools(mcp: FastMCP) -> None:
                 max_objects=min(max_objects, api.max_rows),
             )
         )
+        samples = await _column_samples(api, catalog, schema, connection or None)
         entities, relationships = catalog_to_entities(
             catalog,
             include_indexes=include_indexes,
             max_objects=max_objects,
+            samples=samples,
         )
         # ingest_entities is async (scion_sdk.ingest does its own non-blocking
         # I/O), so it runs directly on the event loop.

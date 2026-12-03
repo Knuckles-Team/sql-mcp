@@ -1507,7 +1507,7 @@ mcp = [
 
 [[package]]
 name = "sql-mcp"
-version = "2.3.10"
+version = "2.3.11"
 source = { editable = "." }
 dependencies = [
     { name = "python-dotenv" },

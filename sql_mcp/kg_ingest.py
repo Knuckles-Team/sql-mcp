@@ -10,18 +10,24 @@ propagate as ``IngestError``.
 from __future__ import annotations
 
 import hashlib
+import json
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
 from scion_sdk.ingest import (
     ChangeSet,
-    Entity,
     ContractSource,
+    Entity,
     IngestError,
     KnowledgeIngest,
     Relationship,
     current_ingest,
 )
+from scion_sdk.ingest.sql_profile import ProfileRefusal, build_column_profile
+
+#: Sampled values for the column profiles: table name -> column name -> values.
+ColumnSamples = Mapping[str, Mapping[str, Sequence[object]]]
 
 #: The local declaration the engine must have accepted: the connector's mappings.
 _DECLARATION = Path(__file__).parent / "ontology" / "mappings" / "source.yaml"
@@ -38,12 +44,29 @@ _ENTITY_RESERVED_KEYS = frozenset({"id", "node_type"})
 _RELATIONSHIP_RESERVED_KEYS = frozenset({"source", "target", "relationship"})
 
 
+def _flat_property(value: Any) -> Any:
+    """A nested value as canonical JSON text.
+
+    The ingest request builder refuses a nested dictionary the connector
+    mapping does not declare, so the column profile travels as one JSON string.
+    The persistence privacy guard redacts a bare run of ten digits as a phone
+    number, so the 32-bit fixed-point distinct ratio is written as the exact
+    float ``distinct_ratio`` (``distinct_ratio_q32 / 2**32``).
+    """
+    if not isinstance(value, Mapping):
+        return value
+    flat = dict(value)
+    if "distinct_ratio_q32" in flat:
+        flat["distinct_ratio"] = flat.pop("distinct_ratio_q32") / (1 << 32)
+    return json.dumps(flat, sort_keys=True, separators=(",", ":"))
+
+
 def _to_entity(record: dict[str, Any]) -> Entity:
     return Entity(
         id=record.get("id"),
         node_type=record.get("node_type"),
         properties={
-            key: value
+            key: _flat_property(value)
             for key, value in record.items()
             if key not in _ENTITY_RESERVED_KEYS
         },
@@ -99,8 +122,14 @@ class _CatalogIngestState:
     """
 
     def __init__(
-        self, connection: str, label: str, schema_id: str, max_objects: int
+        self,
+        connection: str,
+        label: str,
+        schema_id: str,
+        max_objects: int,
+        samples: ColumnSamples | None = None,
     ) -> None:
+        self.samples = samples
         self.connection = connection
         self.label = label
         self.schema_id = schema_id
@@ -186,6 +215,31 @@ def _add_foreign_key_relationships(
     return foreign_key_columns
 
 
+def _column_profile(
+    state: _CatalogIngestState,
+    table_name: str,
+    column: dict,
+    column_name: str,
+    is_foreign_key: bool,
+) -> dict[str, Any] | None:
+    """The SDK column profile of one column, as entity property data.
+
+    A table without a sample (``samples`` absent or the table missing from it)
+    and a column without a declared type get no profile.
+    """
+    if state.samples is None or table_name not in state.samples:
+        return None
+    try:
+        profile = build_column_profile(
+            data_type=column.get("type") and str(column.get("type")),
+            is_foreign_key=is_foreign_key,
+            values=state.samples[table_name].get(column_name, ()),
+        )
+    except ProfileRefusal:
+        return None
+    return profile.model_dump(mode="json")
+
+
 def _add_column_entities(
     state: _CatalogIngestState,
     table_id: str,
@@ -203,6 +257,10 @@ def _add_column_entities(
             f"database:column:{state.connection}.{state.label}."
             f"{table_name}.{column_name}"
         )
+        is_foreign_key = column_name in foreign_key_columns
+        profile = _column_profile(
+            state, table_name, column, column_name, is_foreign_key
+        )
         state.add_entity(
             {
                 "id": column_id,
@@ -214,10 +272,11 @@ def _add_column_entities(
                 "dataType": column.get("type"),
                 "isNullable": bool(column.get("nullable", True)),
                 "isPrimaryKey": bool(column.get("primary_key", False)),
-                "isForeignKey": column_name in foreign_key_columns,
+                "isForeignKey": is_foreign_key,
                 "externalToolId": (
                     f"{state.connection}.{state.label}.{table_name}.{column_name}"
                 ),
+                **({"column_profile": profile} if profile is not None else {}),
             }
         )
         state.add_relationship(table_id, column_id, "hasColumn")
@@ -287,15 +346,21 @@ def catalog_to_entities(
     *,
     include_indexes: bool = True,
     max_objects: int = _MAX_OBJECTS,
+    samples: ColumnSamples | None = None,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
-    """Map one bounded :meth:`SqlApi.schema_catalog` result into graph records."""
+    """Map one bounded :meth:`SqlApi.schema_catalog` result into graph records.
+
+    With ``samples`` (table -> column -> sampled values) each column entity of a
+    sampled table carries the SDK ``column_profile`` facts (type, foreign-key
+    flag, distinct ratio, sample count).
+    """
     _validate_max_objects(max_objects)
     _validate_catalog_shape(catalog)
 
     connection = str(catalog.get("connection") or "default")
     label = _schema_label(catalog.get("schema"))
     schema_id = f"database:schema:{connection}.{label}"
-    state = _CatalogIngestState(connection, label, schema_id, max_objects)
+    state = _CatalogIngestState(connection, label, schema_id, max_objects, samples)
     state.add_entity(
         {
             "id": schema_id,

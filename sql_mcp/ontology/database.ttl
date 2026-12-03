@@ -17,6 +17,12 @@
     rdfs:domain :DatabaseColumn ;
     rdfs:range xsd:string .
 
+:column_profile a owl:DatatypeProperty ;
+    rdfs:label "column profile" ;
+    rdfs:comment "Facts about a sampled column: SQL type class, foreign-key flag, distinct ratio and sample count, as one JSON object." ;
+    rdfs:domain :DatabaseColumn ;
+    rdfs:range xsd:string .
+
 :hasTable a owl:ObjectProperty ;
     rdfs:label "has table" ;
     rdfs:comment "Links a database schema to its constituent tables." ;
