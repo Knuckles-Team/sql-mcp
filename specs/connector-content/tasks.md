@@ -8,3 +8,5 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. Tasks run p
 - [ ] T002 [US2] CONN-SQL-MCP-CONNECTOR-CONTENT-R002 Register the approved SQL receiver in the served tool surface.
 - [ ] T003 [US3] CONN-SQL-MCP-CONNECTOR-CONTENT-R003 Column profile in the SQL catalog ingest.
 - [x] T004 [US4] CONN-SQL-MCP-CONNECTOR-CONTENT-R004 The pack extends only the core ontology.
+- [ ] T005 [US5] CONN-SQL-MCP-CONNECTOR-CONTENT-R005 The shipped connection example uses a verified TLS mode.
+- [ ] T006 [US6] CONN-SQL-MCP-CONNECTOR-CONTENT-R006 Engine-secret material is never accepted on a command line.
