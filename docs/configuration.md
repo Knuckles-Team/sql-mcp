@@ -44,6 +44,11 @@ then configure the client environment with `SSL_CERT_FILE` and, for
 Requests-compatible clients, `REQUESTS_CA_BUNDLE`. When `uvx` must use the
 native platform trust store while resolving packages, set `UV_NATIVE_TLS=true`.
 
+The shipped `mcp_config.json` example sets `sslmode` to `verify-full` and names
+the CA bundle with `sslrootcert`. Replace the bundle path with your
+deployment's mount. Do not ship an encryption-only mode as the example
+default.
+
 Do not disable verification to work around an incomplete server chain. Keep CA
 bundle locations environment-configured and stable for the runtime; never embed
 a workstation path or certificate material in MCP configuration.

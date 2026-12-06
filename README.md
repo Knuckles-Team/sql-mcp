@@ -240,7 +240,7 @@ populate only what the operator use.
 | `SQL_USERNAME` | `svc` |  |
 | `SQL_PASSWORD` | secret-injected |  |
 | `SQL_DATABASE` | `app` |  |
-| `SQL_OPTIONS` | `{"sslmode": "require"}` |  |
+| `SQL_OPTIONS` | `{"sslmode": "verify-full", "sslrootcert": "/etc/ssl/certs/postgres-ca.pem"}` |  |
 | `SQL_ALLOW_WRITES` | `False` | Policy (read-only by default) |
 | `SQL_MAX_ROWS` | `500` |  |
 | `SQL_TIMEOUT_SECONDS` | `30` |  |
