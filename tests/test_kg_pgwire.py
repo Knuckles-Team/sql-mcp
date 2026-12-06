@@ -16,12 +16,14 @@ def _reference(secret: str, user: str) -> str:
     return mac.hexdigest()
 
 
+@pytest.mark.spec("CONN-SQL-MCP-CONNECTOR-CONTENT-R006")
 def test_derive_pg_password_matches_engine_formula():
     secret = "example-engine-key"
     user = "sql-mcp"
     assert derive_pg_password(secret, user) == _reference(secret, user)
 
 
+@pytest.mark.spec("CONN-SQL-MCP-CONNECTOR-CONTENT-R006")
 def test_derive_pg_password_is_deterministic_and_user_scoped():
     secret = "k"
     assert derive_pg_password(secret, "a") == derive_pg_password(secret, "a")
@@ -37,6 +39,7 @@ def test_kg_dsn_shape():
     assert dsn == "postgresql+psycopg://sql-mcp:deadbeef@127.0.0.1:5433/__commons__"
 
 
+@pytest.mark.spec("CONN-SQL-MCP-CONNECTOR-CONTENT-R006")
 def test_cli_derive_password(capsys, monkeypatch):
     monkeypatch.setenv("GRAPH_SERVICE_AUTH_SECRET", "envsecret")
     rc = main(["derive-password", "--user", "sql-mcp"])
@@ -45,15 +48,34 @@ def test_cli_derive_password(capsys, monkeypatch):
     assert out == _reference("envsecret", "sql-mcp")
 
 
-def test_cli_dsn_uses_secret_flag(capsys):
-    rc = main(["dsn", "--user", "kguser", "--secret", "s", "--graph", "team:alpha"])
+@pytest.mark.spec("CONN-SQL-MCP-CONNECTOR-CONTENT-R006")
+def test_cli_dsn_reads_secret_from_environment(capsys, monkeypatch):
+    monkeypatch.setenv("GRAPH_SERVICE_AUTH_SECRET", "envsecret")
+    rc = main(["dsn", "--user", "kguser", "--graph", "team:alpha"])
     out = capsys.readouterr().out.strip()
     assert rc == 0
-    expected_pw = _reference("s", "kguser")
+    expected_pw = _reference("envsecret", "kguser")
     assert out == f"postgresql+psycopg://kguser:{expected_pw}@127.0.0.1:5433/team:alpha"
+    # The engine secret itself never appears in the printed DSN.
+    assert "envsecret" not in out
 
 
+@pytest.mark.spec("CONN-SQL-MCP-CONNECTOR-CONTENT-R006")
+def test_cli_refuses_secret_argument(capsys, monkeypatch):
+    monkeypatch.setenv("GRAPH_SERVICE_AUTH_SECRET", "envsecret")
+    with pytest.raises(SystemExit) as excinfo:
+        main(["derive-password", "--user", "sql-mcp", "--secret", "fixture-secret"])
+    message = str(excinfo.value)
+    assert "GRAPH_SERVICE_AUTH_SECRET" in message
+    # The removed flag errors without echoing any secret material.
+    assert "fixture-secret" not in message
+    captured = capsys.readouterr()
+    assert "fixture-secret" not in captured.out + captured.err
+
+
+@pytest.mark.spec("CONN-SQL-MCP-CONNECTOR-CONTENT-R006")
 def test_cli_requires_secret(monkeypatch):
     monkeypatch.delenv("GRAPH_SERVICE_AUTH_SECRET", raising=False)
-    with pytest.raises(SystemExit):
+    with pytest.raises(SystemExit) as excinfo:
         main(["derive-password", "--user", "sql-mcp"])
+    assert "GRAPH_SERVICE_AUTH_SECRET" in str(excinfo.value)

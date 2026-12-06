@@ -50,10 +50,28 @@ The fleet operator and the engine rely on this behaviour of ``: its pack adds te
 
 1. **Given** the `` connector built from the default branch, **When** `tests/test_ontology_extends_core.py::test_pack_declares_no_core_term` runs, **Then** the served Turtle declares none of the listed core terms.
 
+### User Story 5 - The shipped example verifies the server certificate (Priority: P1)
+
+The fleet operator and the engine rely on this behaviour of `sql-mcp`: the shipped connection example selects a verified TLS mode, so copying the example never ships an unverified connection. It is proven independently of the other stories.
+
+**Acceptance Scenarios**:
+
+1. **Given** the `sql-mcp` connector built from the default branch, **When** `tests/test_example_config.py::test_shipped_examples_use_verified_tls_mode` runs, **Then** both shipped example configs parse and their `SQL_OPTIONS` set `sslmode` to `verify-full` with a CA bundle path.
+
+### User Story 6 - The engine secret never reaches the command line (Priority: P1)
+
+The fleet operator and the engine rely on this behaviour of `sql-mcp`: the pg-wire password helper reads the engine secret from the environment only, and its module docstring states the derivation blast radius. It is proven independently of the other stories.
+
+**Acceptance Scenarios**:
+
+1. **Given** the `sql-mcp` connector built from the default branch, **When** `tests/test_kg_pgwire.py::test_cli_refuses_secret_argument` runs, **Then** the CLI refuses `--secret` with a usage error and no error or output text carries the secret value.
+2. **Given** `GRAPH_SERVICE_AUTH_SECRET` set in the environment, **When** the helper derives a password, **Then** the derivation matches the unchanged HMAC formula and no secret value appears in the output.
+
 ### Edge Cases
 
 - The vendor service is unreachable or rejects the credential: the connector returns the SDK typed error and never a partial result.
 - An argument outside the documented inputs is refused with the SDK typed refusal and causes no effect on the vendor service.
+- An operator passes the engine secret on the command line: the helper refuses the argument with a usage error and never echoes the value.
 
 ## Requirements
 
@@ -61,6 +79,8 @@ The fleet operator and the engine rely on this behaviour of ``: its pack adds te
 - **FR-002**: Register the approved SQL receiver in the served tool surface. Rows: `CONN-SQL-MCP-CONNECTOR-CONTENT-R002`.
 - **FR-003**: Column profile in the SQL catalog ingest. Rows: `CONN-SQL-MCP-CONNECTOR-CONTENT-R003`.
 - **FR-004**: The pack extends only the core ontology. Rows: `CONN-SQL-MCP-CONNECTOR-CONTENT-R004`.
+- **FR-005**: The shipped connection example uses a verified TLS mode. Rows: `CONN-SQL-MCP-CONNECTOR-CONTENT-R005`.
+- **FR-006**: Engine-secret material is never accepted on a command line. Rows: `CONN-SQL-MCP-CONNECTOR-CONTENT-R006`.
 
 ## Success Criteria
 
@@ -68,6 +88,8 @@ The fleet operator and the engine rely on this behaviour of ``: its pack adds te
 - **SC-002**: Test: `tests/test_approved_sql_served.py::test_sql_mcp_serves_approved_query` (L3) calls the registered tool against a local database. It asserts rows, bounds and a refusal for a write statement. Rows: `CONN-SQL-MCP-CONNECTOR-CONTENT-R002`.
 - **SC-003**: Test: `tests/test_catalog_profile.py::test_every_column_entity_has_a_profile` (L3). A served test lists the column entities of a fixture database. Rows: `CONN-SQL-MCP-CONNECTOR-CONTENT-R003`.
 - **SC-004**: The served Turtle declares none of the listed core terms. Rows: `CONN-SQL-MCP-CONNECTOR-CONTENT-R004`.
+- **SC-005**: Both shipped example configs parse; `SQL_OPTIONS` sets `sslmode` to `verify-full` and names a CA bundle path with `sslrootcert`. Rows: `CONN-SQL-MCP-CONNECTOR-CONTENT-R005`.
+- **SC-006**: Invoking the CLI with `--secret` errors; the environment path derives the unchanged password; no output or error text carries the secret value. Rows: `CONN-SQL-MCP-CONNECTOR-CONTENT-R006`.
 
 ## Assumptions
 
@@ -82,3 +104,5 @@ The fleet operator and the engine rely on this behaviour of ``: its pack adds te
 | FR-002 | `CONN-SQL-MCP-CONNECTOR-CONTENT-R002` | plan.md Production caller chain | T-002 | tests/test_approved_sql_served.py::test_sql_mcp_serves_approved_query |
 | FR-003 | `CONN-SQL-MCP-CONNECTOR-CONTENT-R003` | plan.md Production caller chain | T-003 | sql_mcp/kg_ingest.py::catalog_to_entities |
 | FR-004 | `CONN-SQL-MCP-CONNECTOR-CONTENT-R004` | plan.md Production caller chain | T-004 | tests/test_ontology_extends_core.py::test_pack_declares_no_core_term |
+| FR-005 | `CONN-SQL-MCP-CONNECTOR-CONTENT-R005` | plan.md Production caller chain | T-005 | tests/test_example_config.py::test_shipped_examples_use_verified_tls_mode |
+| FR-006 | `CONN-SQL-MCP-CONNECTOR-CONTENT-R006` | plan.md Production caller chain | T-006 | tests/test_kg_pgwire.py::test_cli_refuses_secret_argument |
