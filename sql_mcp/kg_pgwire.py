@@ -13,19 +13,25 @@ Auth (CONCEPT:EG-KG.query.concept-13): under SCRAM mode a pg ``user`` maps to an
     derived_password(user) = hex(HMAC-SHA256(GRAPH_SERVICE_AUTH_SECRET,
                                              "pgwire:" + user))
 
-An operator who holds the engine secret computes each agent's pg password
-offline; the engine validates the SCRAM proof against the same derivation
-without storing per-user passwords. This module reproduces that derivation so
-the sql-mcp ``kg`` connection's password can be generated and stored as a vault
-ref (OpenBao ``apps/sql-mcp`` key ``KG_PGWIRE_PASSWORD``).
+The derivation is deterministic: one engine secret always derives the same
+password for one user, and the engine validates the SCRAM proof against the
+same derivation without storing per-user passwords. Its blast radius is the
+engine secret itself: anyone who holds it computes every agent's pg password
+offline, so treat the secret as the master credential for all derived pg
+passwords. This module reproduces that derivation so the sql-mcp ``kg``
+connection's password can be generated and stored as a vault ref (OpenBao
+``apps/sql-mcp`` key ``KG_PGWIRE_PASSWORD``).
+
+The engine secret is read only from the ``GRAPH_SERVICE_AUTH_SECRET``
+environment variable, through the sanctioned ``scion_sdk.config.setting``
+accessor. It is never accepted on the command line, never printed, and never
+appears in an error message; the deployment injects it from its secret store
+at start time.
 
 CLI::
 
-    python -m sql_mcp.kg_pgwire derive-password --user sql-mcp [--secret …]
+    python -m sql_mcp.kg_pgwire derive-password --user sql-mcp
     python -m sql_mcp.kg_pgwire dsn --user sql-mcp [--host 127.0.0.1] [--port 5433]
-
-``--secret`` falls back to the ``GRAPH_SERVICE_AUTH_SECRET`` env var so the
-secret never has to appear on the command line.
 """
 
 from __future__ import annotations
@@ -33,8 +39,9 @@ from __future__ import annotations
 import argparse
 import hashlib
 import hmac
-import os
 import sys
+
+from scion_sdk.config import setting
 
 #: HMAC prefix the engine uses (`auth.rs::derive_pg_password`). Keep in lockstep.
 _PGWIRE_PREFIX = b"pgwire:"
@@ -71,16 +78,28 @@ def kg_dsn(
     return f"postgresql+psycopg://{user}:{password}@{host}:{port}/{graph}"
 
 
-def _resolve_secret(arg_secret: str | None) -> str:
-    secret = arg_secret or os.environ.get("GRAPH_SERVICE_AUTH_SECRET", "")
+def _resolve_secret() -> str:
+    """Return the engine secret from the environment; never from argv."""
+    secret = setting("GRAPH_SERVICE_AUTH_SECRET", "")
     if not secret:
         raise SystemExit(
-            "no engine secret: pass --secret or set GRAPH_SERVICE_AUTH_SECRET."
+            "no engine secret: set GRAPH_SERVICE_AUTH_SECRET in the environment."
         )
     return secret
 
 
+def _refuse_secret_argument(argv: list[str]) -> None:
+    """Refuse the removed ``--secret`` argument without echoing its value."""
+    if any(arg == "--secret" or arg.startswith("--secret=") for arg in argv):
+        raise SystemExit(
+            "error: --secret is removed; set GRAPH_SERVICE_AUTH_SECRET in the "
+            "environment instead."
+        )
+
+
 def main(argv: list[str] | None = None) -> int:
+    argv = list(sys.argv[1:] if argv is None else argv)
+    _refuse_secret_argument(argv)
     parser = argparse.ArgumentParser(
         prog="sql_mcp.kg_pgwire",
         description="Derive the medulla pg-wire SCRAM password / DSN.",
@@ -89,21 +108,15 @@ def main(argv: list[str] | None = None) -> int:
 
     p_pw = sub.add_parser("derive-password", help="Print the derived pg password.")
     p_pw.add_argument("--user", required=True, help="pg user = engine agent_id.")
-    p_pw.add_argument(
-        "--secret", default=None, help="Engine GRAPH_SERVICE_AUTH_SECRET."
-    )
 
     p_dsn = sub.add_parser("dsn", help="Print the full SQLAlchemy DSN.")
     p_dsn.add_argument("--user", required=True, help="pg user = engine agent_id.")
-    p_dsn.add_argument(
-        "--secret", default=None, help="Engine GRAPH_SERVICE_AUTH_SECRET."
-    )
     p_dsn.add_argument("--host", default="127.0.0.1")
     p_dsn.add_argument("--port", type=int, default=5433)
     p_dsn.add_argument("--graph", default="__commons__")
 
     args = parser.parse_args(argv)
-    secret = _resolve_secret(args.secret)
+    secret = _resolve_secret()
     password = derive_pg_password(secret, args.user)
 
     if args.cmd == "derive-password":
