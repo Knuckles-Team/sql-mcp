@@ -9,6 +9,7 @@ The `sql-mcp` server serves its packaged skills, prompts and ontology to any cli
 ## Delivery mapping
 
 Component: sql-mcp connector
+Part: conn.data.sql-mcp — sql-mcp
 
 Code: ../../sql_mcp/__init__.py
 
