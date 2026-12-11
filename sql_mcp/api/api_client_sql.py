@@ -23,6 +23,7 @@ from contextvars import ContextVar
 from decimal import Decimal
 from typing import Any
 
+from scion_sdk.exceptions import RefusalError
 from sqlalchemy import create_engine, inspect, select, text
 from sqlalchemy.engine import URL, Connection, Engine, make_url
 from sqlalchemy.pool import StaticPool
@@ -366,9 +367,10 @@ class SqlApi:
                 "Okta/Keycloak groups grant none of the configured connections."
             )
         if connection not in self._connections:
-            raise ValueError(
+            raise RefusalError(
+                "INVALID_ARGUMENT",
                 "Unknown SQL connection. Use sql_admin 'connections' to inspect "
-                "the configured registry."
+                "the configured registry.",
             )
         if connection not in entitled:
             raise PermissionError(

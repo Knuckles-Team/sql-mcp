@@ -13,6 +13,7 @@ import sys
 import types
 
 import pytest
+from scion_sdk.exceptions import RefusalError
 
 from tests.conftest import build_api
 
@@ -20,7 +21,9 @@ from tests.conftest import build_api
 def _install_fake_entitlements(entitled_names) -> None:
     """Install a fake ``scion_sdk.security.entitlements`` module."""
     module = types.ModuleType("scion_sdk.entitlements")
-    module.identity_scoped_resources = lambda namespace, names: [n for n in names if n in entitled_names]
+    module.identity_scoped_resources = lambda namespace, names: [
+        n for n in names if n in entitled_names
+    ]
     sys.modules["scion_sdk.entitlements"] = module
 
 
@@ -70,8 +73,9 @@ def test_no_entitled_connections_raises():
 
 def test_unknown_connection_name_raises():
     api = _api({"primary"})
-    with pytest.raises(ValueError, match="Unknown SQL connection"):
+    with pytest.raises(RefusalError) as caught:
         api.resolve_connection("ghost")
+    assert caught.value.reason == "INVALID_ARGUMENT"
 
 
 def test_describe_connections_filters_to_entitled():
