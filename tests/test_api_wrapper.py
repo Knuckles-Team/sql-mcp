@@ -11,6 +11,7 @@ from typing import Any
 from unittest import mock
 
 import pytest
+from scion_sdk.exceptions import RefusalError
 from sqlalchemy import create_engine as sqlalchemy_create_engine
 from sqlalchemy.exc import OperationalError
 
@@ -578,8 +579,9 @@ def test_worker_submission_queue_is_bounded():
 
 
 def test_unknown_connection_error_does_not_reflect_registry_or_input(api):
-    with pytest.raises(ValueError, match="Unknown SQL connection") as exc_info:
+    with pytest.raises(RefusalError, match="Unknown SQL connection") as exc_info:
         api.query("SELECT 1", connection="nope")
+    assert exc_info.value.reason == "INVALID_ARGUMENT"
     message = str(exc_info.value)
     assert "primary" not in message
     assert "nope" not in message
