@@ -7,7 +7,7 @@ from sqlalchemy import text
 
 from sql_mcp.kg_ingest import catalog_to_entities
 from sql_mcp.mcp.mcp_sql import _column_samples
-from tests.test_sql_mcp_validation import call, mcp  # noqa: F401  (served fixture)
+from tests.test_sql_mcp_validation import call, mcp  # served fixture
 
 Q32 = 1 << 32
 
@@ -17,7 +17,7 @@ def _columns(entities):
 
 
 @pytest.mark.spec("CONN-SQL-MCP-CONNECTOR-CONTENT-R003")
-async def test_every_column_entity_has_a_profile(mcp, monkeypatch):  # noqa: F811
+async def test_every_column_entity_has_a_profile(mcp, monkeypatch):
     """A served ``sql_ingest_schema`` call over a fixture database."""
     monkeypatch.setenv("SQL_ALLOW_KG_INGEST", "True")
     submitted: list = []
