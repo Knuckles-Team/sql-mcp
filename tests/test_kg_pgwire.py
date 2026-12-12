@@ -25,7 +25,9 @@ def test_derive_pg_password_matches_engine_formula():
 
 @pytest.mark.spec("CONN-SQL-MCP-CONNECTOR-CONTENT-R006")
 def test_derive_pg_password_is_deterministic_and_user_scoped():
-    secret = "test-k"
+    secret = (
+        "test-k"  # sanitizer:ignore - fixed synthetic key for the determinism assertion
+    )
     assert derive_pg_password(secret, "a") == derive_pg_password(secret, "a")
     assert derive_pg_password(secret, "a") != derive_pg_password(secret, "b")
     # 64 hex chars = 32-byte HMAC-SHA256 digest.

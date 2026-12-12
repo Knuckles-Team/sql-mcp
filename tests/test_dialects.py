@@ -67,7 +67,7 @@ def test_build_url_applies_scheme_and_default_port(dialect, scheme, port):
         dialect,
         host="db.example.com",
         username="svc",
-        password="test_pw",
+        password="test_pw",  # sanitizer:ignore - synthetic fixture placeholder, never authenticates
         database="app",
     )
     assert url.drivername == scheme
