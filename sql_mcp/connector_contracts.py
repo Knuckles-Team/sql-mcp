@@ -456,6 +456,47 @@ CONTRACTS = (
             ),
         ),
     ),
+    ToolUseContract(
+        task="run-approved-source-query",
+        description=(
+            "Run one engine-approved query as bounded, read-only pages; "
+            "the SDK holds the approval check and the bounds."
+        ),
+        steps=(
+            ToolStep(
+                tool="execute_approved_query",
+                params=("approved",),
+                result=(
+                    "query_id",
+                    "execution_id",
+                    "sequence",
+                    "rows",
+                    "row_count",
+                    "terminal",
+                    "reason",
+                ),
+                refusals=(
+                    Refusal(
+                        code="unsupported_dialect",
+                        when="the dialect has no read-only session",
+                    ),
+                    Refusal(
+                        code="limit_exceeded",
+                        when="the approved row or byte limits are exceeded",
+                    ),
+                    Refusal(
+                        code="verification_unavailable",
+                        when="the engine cannot verify the approval",
+                    ),
+                ),
+            ),
+            ToolStep(
+                tool="cancel_approved_query",
+                params=("execution_id",),
+                result=("cancelled",),
+            ),
+        ),
+    ),
 )
 
 LINKS = (
@@ -577,6 +618,15 @@ LINKS = (
             "sql-mcp-data-steward",
         ),
         skills=("sql-mcp-knowledge-graph-ingestion",),
+    ),
+    SurfaceLink(
+        task="run-approved-source-query",
+        tools=(
+            "execute_approved_query",
+            "cancel_approved_query",
+        ),
+        prompts=("sql-mcp-operator",),
+        skills=("sql-mcp-query-execution",),
     ),
 )
 

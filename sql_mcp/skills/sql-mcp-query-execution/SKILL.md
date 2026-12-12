@@ -72,6 +72,13 @@ One typed tool per operation. Every tool takes an optional `connection` naming a
 | `sql_explain` | Query plan for a read-only statement |
 | `sql_execute` | One DML/DDL statement in a transaction; `params` may be a list for executemany |
 | `sql_execute_script` | A list of statements in one all-or-nothing transaction |
+| `execute_approved_query` | Run an engine-approved source query through the SDK SQL source receiver |
+| `cancel_approved_query` | Cancel an in-flight approved source query |
+
+The SDK SQL source receiver serves `execute_approved_query` and `cancel_approved_query`
+for engine-approved source queries: the connector supplies the read-only executor, the
+SDK supplies approval bounds and cancellation. This connector ships no approval verifier,
+so those calls answer `verification_unavailable` until a host supplies one.
 
 ## Recipes
 Read rows with bound parameters and a row cap: call `sql_query` with `sql="SELECT id, email FROM users WHERE status = :s ORDER BY id LIMIT :n"`, `params={"s": "active", "n": 50}`, `max_rows=50`, `timeout=10`.
