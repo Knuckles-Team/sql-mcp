@@ -85,7 +85,12 @@ def test_build_url_sqlite_paths():
 
 
 def test_build_url_quotes_special_characters():
-    url = build_url("postgres", host="h", username="svc", password="test_p@:s/s")
+    url = build_url(
+        "postgres",
+        host="h",
+        username="svc",
+        password="test_p@:s/s",  # sanitizer:ignore - synthetic special-character fixture, never authenticates
+    )
     assert url.password == "test_p@:s/s"
     rendered = url.render_as_string(hide_password=False)
     assert "p@:s/s" not in rendered  # quoted, not raw-interpolated
