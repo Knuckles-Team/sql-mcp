@@ -11,3 +11,4 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. Tasks run p
 - [ ] T005 [US5] CONN-SQL-MCP-CONNECTOR-CONTENT-R005 The shipped connection example uses a verified TLS mode.
 - [ ] T006 [US6] CONN-SQL-MCP-CONNECTOR-CONTENT-R006 Engine-secret material is never accepted on a command line.
 - [x] T007 [US1] CONN-SQL-MCP-CONNECTOR-CONTENT-R007 Serve the scion-sdk 0.16 line: move the pin, relock, and bind the test.
+- [ ] T008 [US1] CONN-SQL-MCP-CONNECTOR-CONTENT-R008 Serve the surface through the package aggregator: keep the declaration module as the re-export, keep the served surface byte-identical and bind the differential test.
