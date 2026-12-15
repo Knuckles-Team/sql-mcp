@@ -136,11 +136,13 @@ def register_sql_tools(mcp: FastMCP) -> None:
             )
         )
         samples = await _column_samples(api, catalog, schema, connection or None)
+        refused: list[str] = []
         entities, relationships = catalog_to_entities(
             catalog,
             include_indexes=include_indexes,
             max_objects=max_objects,
             samples=samples,
+            refused=refused,
         )
         # ingest_entities is async (scion_sdk.ingest does its own non-blocking
         # I/O), so it runs directly on the event loop.
@@ -148,5 +150,6 @@ def register_sql_tools(mcp: FastMCP) -> None:
         return {
             "connection": catalog["connection"],
             "ingested": result,
+            "link_refusals": len(refused),
             "source_truncated": bool(catalog.get("truncated")),
         }

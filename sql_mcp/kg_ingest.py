@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
@@ -25,6 +26,14 @@ from scion_sdk.ingest import (
     current_ingest,
 )
 from scion_sdk.ingest.sql_profile import ProfileRefusal, build_column_profile
+from scion_sdk.links import (
+    HAS_LINK_KEY,
+    LINK_KEY_NODE_TYPE,
+    LinkContractError,
+    get_contract,
+    key_node_id,
+    normalize_key,
+)
 
 #: Sampled values for the column profiles: table name -> column name -> values.
 ColumnSamples = Mapping[str, Mapping[str, Sequence[object]]]
@@ -112,6 +121,12 @@ async def ingest_entities(
 # ---------------------------------------------------------------------------- #
 
 
+logger = logging.getLogger("sql_mcp.kg")
+
+#: The joins a table anchors: code that reads it and change streams that track it.
+TABLE_CONTRACTS = ("code-data-link", "cdc-table-link")
+
+
 def _schema_label(schema: str | None) -> str:
     return schema or "default"
 
@@ -137,6 +152,8 @@ class _CatalogIngestState:
         self.max_relationships = max_objects * _RELATIONSHIPS_PER_OBJECT
         self.entities: list[dict[str, Any]] = []
         self.relationships: list[dict[str, Any]] = []
+        self.link_entities: dict[str, dict[str, Any]] = {}
+        self.refused: list[str] = []
 
     def entities_full(self) -> bool:
         return len(self.entities) >= self.max_objects
@@ -312,10 +329,41 @@ def _add_index_entities(
         state.add_relationship(table_id, index_id, "hasIndex")
 
 
+def _add_table_links(state: _CatalogIngestState, table_id: str, item: dict) -> None:
+    """Link the table to the shared table key node of each contract it anchors.
+
+    The key is each contract's normalization of the record's ``table_key``
+    (``<database>.<schema>.<table>``, the logical database, never a host). A
+    table with no usable key refuses that one edge: its id is appended to
+    ``state.refused`` and the table keeps its other edges.
+    """
+    raw = item.get("table_key")
+    for contract_name in TABLE_CONTRACTS:
+        contract = get_contract(contract_name)
+        try:
+            key = normalize_key(contract, raw if isinstance(raw, str) else "")
+        except LinkContractError as exc:
+            logger.warning("table link key refused for %s: %s", table_id, exc.code)
+            state.refused.append(f"{table_id}:{contract_name}")
+            continue
+        key_id = key_node_id(contract, key)
+        state.link_entities.setdefault(
+            key_id,
+            {
+                "id": key_id,
+                "node_type": LINK_KEY_NODE_TYPE,
+                "contract": contract.name,
+                "key": key,
+            },
+        )
+        state.add_relationship(table_id, key_id, HAS_LINK_KEY)
+
+
 def _add_table_object(
     state: _CatalogIngestState, item: dict, name: str, include_indexes: bool
 ) -> None:
     table_id = _add_table_entity(state, name)
+    _add_table_links(state, table_id, item)
     foreign_key_columns = _add_foreign_key_relationships(
         state, table_id, item.get("foreign_keys") or []
     )
@@ -347,12 +395,16 @@ def catalog_to_entities(
     include_indexes: bool = True,
     max_objects: int = _MAX_OBJECTS,
     samples: ColumnSamples | None = None,
+    refused: list[str] | None = None,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """Map one bounded :meth:`SqlApi.schema_catalog` result into graph records.
 
     With ``samples`` (table -> column -> sampled values) each column entity of a
     sampled table carries the SDK ``column_profile`` facts (type, foreign-key
-    flag, distinct ratio, sample count).
+    flag, distinct ratio, sample count). Each table links to the shared table key
+    nodes of the code-to-data and change-stream contracts; a table whose key is
+    unusable is appended to ``refused`` (as ``<table id>:<contract>``) and still
+    written.
     """
     _validate_max_objects(max_objects)
     _validate_catalog_shape(catalog)
@@ -377,4 +429,6 @@ def catalog_to_entities(
             break
         _add_catalog_object(state, item, include_indexes)
 
-    return state.entities, state.relationships
+    if refused is not None:
+        refused.extend(state.refused)
+    return state.entities + list(state.link_entities.values()), state.relationships

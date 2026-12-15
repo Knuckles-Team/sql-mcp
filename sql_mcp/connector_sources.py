@@ -18,6 +18,20 @@ SOURCES: tuple[Any, ...] = (
         source_id="sql-schema-objects",
         record_type="DatabaseTable",
         id_field="name",
+        edges=[
+            {
+                "relationship": "hasLinkKey",
+                "target_field": "table_key",
+                "contract": "code-data-link",
+                "role": "anchor",
+            },
+            {
+                "relationship": "hasLinkKey",
+                "target_field": "table_key",
+                "contract": "cdc-table-link",
+                "role": "anchor",
+            },
+        ],
         preset={"doc_type": "sql_schema_object", "params_style": "args"},
         records_path="objects",
         server="sql-mcp",

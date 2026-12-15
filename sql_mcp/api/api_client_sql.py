@@ -21,6 +21,7 @@ from collections.abc import Callable, Mapping
 from contextlib import contextmanager
 from contextvars import ContextVar
 from decimal import Decimal
+from pathlib import Path
 from typing import Any
 
 from scion_sdk.exceptions import RefusalError
@@ -34,6 +35,18 @@ from sql_mcp.dialects import DialectSpec, dialect_for_url, require_driver
 from sql_mcp.safety import assert_read_only, assert_single_statement
 
 __version__ = "0.1.0"
+
+
+def _logical_database(url: Any) -> str:
+    """The logical database name of a connection URL, never a host.
+
+    A file database (SQLite) is named by its file stem; an in-memory or unnamed
+    database has no logical name, so its table key is unusable.
+    """
+    name = url.database or ""
+    if url.get_backend_name() == "sqlite":
+        return "" if name == ":memory:" else Path(name).stem
+    return name
 
 
 class SqlTimeoutError(TimeoutError):
@@ -1467,6 +1480,8 @@ class SqlApi:
 
         def run(conn: Connection) -> dict[str, Any]:
             inspector = inspect(conn)
+            database = _logical_database(eng.url)
+            schema_name = schema or inspector.default_schema_name or ""
             table_names = list(inspector.get_table_names(schema=schema))
             view_names = (
                 list(inspector.get_view_names(schema=schema)) if include_views else []
@@ -1491,6 +1506,9 @@ class SqlApi:
                     record = {
                         "name": object_name,
                         "type": "table",
+                        # The raw logical key `<database>.<schema>.<table>` the link
+                        # contracts normalize; an empty part makes it unusable.
+                        "table_key": f"{database}.{schema_name}.{object_name}",
                         "columns": self._column_records(
                             inspector.get_columns(object_name, schema=schema)
                         ),
