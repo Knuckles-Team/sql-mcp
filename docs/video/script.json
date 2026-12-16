@@ -1,0 +1,37 @@
+{
+  "topic": "sql-mcp — the connector serves its packaged content",
+  "voice": "af_heart",
+  "speed": 165,
+  "sentences": [
+    {
+      "beat": "hook",
+      "source": "README.md",
+      "text": "The table below is auto-generated from the MCP server — do not edit by hand."
+    },
+    {
+      "beat": "framing",
+      "source": "README.md",
+      "text": "sql-mcp serves its domain over MCP as an agent-connector-sdk connector."
+    },
+    {
+      "beat": "tools",
+      "source": "README.md",
+      "text": "Each is enabled unless its <DOMAIN>TOOL toggle is set false; MCP_TOOL_MODE selects the surface (condensed default · verbose 1:1 · both)."
+    },
+    {
+      "beat": "connect",
+      "source": "README.md",
+      "text": "Scion SDK core dependency (medulla[full])."
+    },
+    {
+      "beat": "tools",
+      "source": "README.md",
+      "text": "The whole set is toggled with SQLTOOL."
+    },
+    {
+      "beat": "tools",
+      "source": "README.md",
+      "text": "Pick the extra that matches what the operator want to run."
+    }
+  ]
+}
