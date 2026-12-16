@@ -132,3 +132,5 @@ The database table classes join with the classes other fleet connectors serve th
 | FR-004 | `CONN-SQL-MCP-CONNECTOR-CONTENT-R004` | plan.md Production caller chain | T-004 | tests/test_ontology_extends_core.py::test_pack_declares_no_core_term |
 | FR-005 | `CONN-SQL-MCP-CONNECTOR-CONTENT-R005` | plan.md Production caller chain | T-005 | tests/test_example_config.py::test_shipped_examples_use_verified_tls_mode |
 | FR-006 | `CONN-SQL-MCP-CONNECTOR-CONTENT-R006` | plan.md Production caller chain | T-006 | tests/test_kg_pgwire.py::test_cli_refuses_secret_argument |
+
+Cross-repo ID: PIPE-PAGES-R071 (pipelines' video hosting rule — the release-asset publication of CONN-SQL-MCP-CONNECTOR-CONTENT-R012; it resolves against pipelines' main when its hosting PR merges).
